@@ -103,7 +103,7 @@ Everything is generated from [`kicad/circuit.py`](kicad/circuit.py) (parts, nets
 | `kicad/build.sh` | runs everything; `FREEROUTING=/path/to/freerouting-cli ./build.sh` |
 | `kicad/fab/opentherm-gateway-gerbers.zip` | **upload to JLCPCB** |
 | `kicad/fab/bom-jlcpcb.csv`, `cpl-jlcpcb.csv` | assembly files |
-| `kicad/fab/opentherm-gateway-schematic.pdf`, `kicad/img/schematic.svg` | schematic |
+| `kicad/fab/opentherm-gateway-schematic.pdf` | schematic |
 
 Checks on the current files:
 

@@ -5,7 +5,7 @@ Each part is drawn from the KiCad library symbol; every pin gets a short
 wire and a net label, and parts are grouped into the functional blocks.
 Check it with:  kicad-cli sch erc opentherm-gateway.kicad_sch
 """
-import copy, math, os, uuid
+import math, os
 from sexpr import Sym, dump, find, find_all, pins, symbol
 from circuit import PARTS, GPIO
 

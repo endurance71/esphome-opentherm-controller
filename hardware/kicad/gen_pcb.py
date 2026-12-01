@@ -9,7 +9,7 @@ import os, sys
 import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from circuit import PARTS, ISOLATED
+from circuit import PARTS
 from schematic_ids import symbol_uuid
 
 OUT = os.path.join(HERE, 'opentherm-gateway.kicad_pcb')
