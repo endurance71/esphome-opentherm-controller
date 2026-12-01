@@ -1,0 +1,62 @@
+# OpenTherm gateway board v1.0 (hardware/kicad): everything on the board except the OpenTherm hub.
+# Included as a package by opentherm-diagnostic.yaml and opentherm-weather-curve.yaml.
+#
+# ESP32 D1 mini (ESP32-WROOM-32) GPIO map:
+#   GPIO26 OT boiler TX (opentherm out_pin)   GPIO23 OT boiler RX (opentherm in_pin)
+#   GPIO16 OT thermostat TX                   GPIO17 OT thermostat RX   (gateway mode, see README)
+#   GPIO18 on/off output (solid-state relay)  GPIO19 status LED (WS2812B)
+#   GPIO5  1-Wire (DS18B20)                   GPIO21 SDA, GPIO22 SCL (Qwiic / OLED header)
+#   GPIO36 enclosure push button (J7, to GND, external pull-up)
+#
+# Thermostat port: the board's 24 V current-source PHY is ready, but ESPHome's
+# opentherm component is master-only. GPIO16/17 are left unconfigured here: the
+# 10k pull-up on GPIO16 keeps the thermostat port idle (7 mA, no messages).
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+
+one_wire:
+  - platform: gpio
+    pin: GPIO5
+
+sensor:
+  # Add one block per DS18B20 on the 1-Wire connector. With one sensor the
+  # address can be left out; with several, read the addresses from the log
+  # (one_wire prints them at boot) and set them here.
+  - platform: dallas_temp
+    name: "Pipe temperature 1"
+    update_interval: 30s
+
+switch:
+  # Dry contact on the ON/OFF connector (solid-state relay, 60 V / 0.8 A max, low voltage only).
+  # A fallback for boilers or zones that only take an on/off thermostat. Off at boot.
+  - platform: gpio
+    pin: GPIO18
+    id: onoff_output
+    name: "On/off output"
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO36            # input-only, the board has the 10k pull-up
+      inverted: true
+    id: enclosure_button
+    name: "Button"
+    filters:
+      - delayed_on_off: 20ms
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: status_light
+    name: "Status LED"
+    pin: GPIO19
+    chipset: WS2812
+    rgb_order: GRB
+    num_leds: 1
+    restore_mode: ALWAYS_OFF
+    effects:
+      - pulse:
+          name: Pulse
