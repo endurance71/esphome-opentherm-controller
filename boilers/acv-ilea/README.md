@@ -6,7 +6,7 @@ Target unit: **ACV ILEA 18/25**, a combi (CH + DHW) condensing gas boiler. It mo
 
 > **Status: WIP, not confirmed on hardware.**
 > - Everything below comes from the installer manual (ACV ILEA PL, U0663662, software V16) and related Atlantic/ACV documents.
-> - The adapter is being built. The table will be updated with the results of the diagnostic config and the scanner.
+> - The gateway board (hardware/) is being made. The table will be updated with the results of the diagnostic config and the scanner.
 
 | Feature | Status | Evidence / notes |
 |---|---|---|
@@ -50,7 +50,7 @@ Legend: 🟢 confirmed · 🟡 expected from the documentation · ⚪ unknown, t
 
 ## Terminals (SELV block)
 
-![Where to connect the OpenTherm adapter on the ACV ILEA](wiring.svg)
+![Where to connect the OpenTherm gateway on the ACV ILEA](wiring.svg)
 
 Regenerate the drawing with `python3 boilers/acv-ilea/wiring_diagram.py en boilers/acv-ilea/wiring.svg`.
 
@@ -61,7 +61,7 @@ The SELV terminal block sits under the front panel. Remove the front panel, unlo
 | 1st pair | Underfloor heating safety thermostat (normally closed) |
 | 2nd pair | Outdoor temperature sensor, 10 kΩ |
 | 3rd pair | **Z2**: zone 2 room sensor or thermostat. Factory jumper. |
-| 4th pair (rightmost) | **Z1**: zone 1 room sensor or thermostat. Factory jumper. **The adapter goes here.** |
+| 4th pair (rightmost) | **Z1**: zone 1 room sensor or thermostat. Factory jumper. **The gateway goes here.** |
 
 - **Z1 and Z2 come with a factory jumper.** The manual says to remove the jumper before connecting a sensor or thermostat.
 - Use flexible cable, max 2 × 1.5 mm². Navilink 105 uses 2 × 0.5–1.5 mm², Navilink 128 uses 2 × 0.75 mm².
@@ -92,19 +92,20 @@ The SELV terminal block sits under the front panel. Remove the front panel, unlo
 | 50–52 | Last fault |
 | 60–67 | Energy |
 
-**Info 22 (zone 1 state)** should show **4 ("Navilink 105 / 128")** once the boiler accepts the adapter as an OpenTherm thermostat. The other values: 0 standby, 1 comfort, 2 eco, 3 away, 5–6 temporary override, 7 screed drying, 8 frost protection.
+**Info 22 (zone 1 state)** should show **4 ("Navilink 105 / 128")** once the boiler accepts the gateway as an OpenTherm thermostat. The other values: 0 standby, 1 comfort, 2 eco, 3 away, 5–6 temporary override, 7 screed drying, 8 frost protection.
 
 ## Test plan
 
-1. Solder the adapter on a dot perfboard and check the netlist (`python3 hardware/board_layout.py`).
-2. With a multimeter, check for no continuity between any boiler-side point and the ESP32 GND. Measure the resistors before soldering them.
-3. Write down the boiler parameters 9 (software), 30–36 and the info values 5, 21, 22.
-4. With the boiler off, remove the old control (relay wires or jumper) from Z1. Turn the boiler on and measure the DC voltage across Z1. Roughly 15–24 V is a good sign but not proof.
-5. Flash `opentherm-diagnostic.yaml`, connect the adapter to Z1 with the boiler off, then turn the boiler on. The LEDs should blink.
-6. Check info 22, and record which entities get values. Save the logs with the response types (`READ_ACK`, `DATA_INVALID`, `UNKNOWN_DATAID`).
-7. Control test: turn "Central heating" on and set "CH flow setpoint" to 40 °C. Expected: flame on, modulation > 0, flow temperature rising.
-8. Failure test: disconnect the ESP32 for a few minutes and see what the boiler does (fallback mode or its own control).
-9. Afterwards, either restore the old on/off control or switch to `opentherm-weather-curve.yaml`.
+1. Solder the ESP32 D1 mini and the connectors onto the assembled gateway board (hardware/README.md).
+2. With a multimeter, check for no continuity between the BOILER connector (J1) and the ESP32 GND.
+3. If the boiler turns out not to speak OpenTherm, the ON/OFF output (J3) can drive Z1 as a plain on/off thermostat instead.
+4. Write down the boiler parameters 9 (software), 30–36 and the info values 5, 21, 22.
+5. With the boiler off, remove the old control (relay wires or jumper) from Z1. Turn the boiler on and measure the DC voltage across Z1. Roughly 15–24 V is a good sign but not proof.
+6. Flash `opentherm-diagnostic.yaml`, plug the Z1 cable into the BOILER socket with the boiler off, then turn the boiler on. The log should show a response for every request.
+7. Check info 22, and record which entities get values. Save the logs with the response types (`READ_ACK`, `DATA_INVALID`, `UNKNOWN_DATAID`).
+8. Control test: turn "Central heating" on and set "CH flow setpoint" to 40 °C. Expected: flame on, modulation > 0, flow temperature rising.
+9. Failure test: disconnect the ESP32 for a few minutes and see what the boiler does (fallback mode or its own control).
+10. Afterwards, either restore the old on/off control or switch to `opentherm-weather-curve.yaml`.
 
 Test during the day, in mild weather, and keep it short.
 

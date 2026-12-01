@@ -1,6 +1,6 @@
 /*
   OpenThermScanner – full read-out of everything the boiler exposes over OpenTherm
-  ESP32-WROOM + OpenTherm adapter (Ihor Melnyk's circuit)
+  ESP32-WROOM-32 ("ESP32 D1 mini") + this project's OpenTherm adapter board
 
   What it does:
    1. Turns central heating OFF for the scan (DHW stays on, hot water at the tap keeps working).
@@ -13,26 +13,31 @@
 
   Results: Serial Monitor (115200) and the page http://<ESP32 IP>/ on your Wi-Fi.
 
-  Library: "OpenTherm Library" by Ihor Melnyk (Arduino Library Manager), version 1.1.5 or newer.
+  Wiring: GPIO26 = OUT (to the adapter's transmitter, HIGH = line idle),
+          GPIO23 = IN  (from the adapter's receiver, HIGH = boiler current high / active).
+  No external library needed: only the ESP32 Arduino core. The OpenTherm driver is in
+  ot_master.h / ot_master.cpp next to this sketch.
   Board: "ESP32 Dev Module".
 */
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
-#include <OpenTherm.h>
+#include "ot_master.h"
 
 // ---------- SETTINGS ----------
 const char *WIFI_SSID = "YOUR_WIFI";
 const char *WIFI_PASS = "YOUR_PASSWORD";
-const int OT_IN_PIN = 21;   // GPIO21 <- adapter RX (U2)
-const int OT_OUT_PIN = 22;  // GPIO22 -> adapter TX (U1)
+const int OT_IN_PIN = 23;   // GPIO23 <- adapter receiver (HIGH = active)
+const int OT_OUT_PIN = 26;  // GPIO26 -> adapter transmitter (HIGH = idle, external pull-up)
 // --------------------------------
 
-OpenTherm ot(OT_IN_PIN, OT_OUT_PIN);
+OtMaster ot(OT_IN_PIN, OT_OUT_PIN);
 WebServer server(80);
 
 enum Res : uint8_t { R_NONE = 0, R_ACK, R_UNKNOWN, R_INVALID, R_TIMEOUT, R_BAD };
+// Value formats (declared up here so the Arduino auto-generated prototype of idFormat() compiles)
+enum Fmt : uint8_t { F_F88, F_U16, F_S16, F_U8U8, F_S8S8, F_FLAGS };
 
 struct Probe {
   Res res;
@@ -154,8 +159,6 @@ const char *idName(uint8_t id) {
   }
 }
 
-enum Fmt : uint8_t { F_F88, F_U16, F_S16, F_U8U8, F_S8S8, F_FLAGS };
-
 Fmt idFormat(uint8_t id) {
   switch (id) {
     case 1: case 7: case 8: case 9: case 14: case 16: case 17: case 18: case 19:
@@ -213,33 +216,34 @@ const char *resName(Res r) {
 }
 
 // ---------- communication ----------
-Res classify(unsigned long resp, uint16_t &value) {
-  OpenThermResponseStatus st = ot.getLastResponseStatus();
-  if (st == OpenThermResponseStatus::TIMEOUT) return R_TIMEOUT;
-  if (st != OpenThermResponseStatus::SUCCESS) return R_BAD;
-  value = resp & 0xFFFF;
-  OpenThermMessageType t = OpenTherm::getMessageType(resp);
-  if (t == OpenThermMessageType::READ_ACK || t == OpenThermMessageType::WRITE_ACK) return R_ACK;
-  if (t == OpenThermMessageType::UNKNOWN_DATA_ID) return R_UNKNOWN;
-  if (t == OpenThermMessageType::DATA_INVALID) return R_INVALID;
+// ID0 master status flags (high byte): bit0 CH enable, bit1 DHW enable, bit2 cooling, bit3 OTC, bit4 CH2.
+const uint16_t MASTER_STATUS_CH_OFF_DHW_ON = 0x02 << 8;
+
+Res classify(OtStatus st, uint32_t resp, uint8_t id, uint16_t &value) {
+  if (st == OtStatus::Timeout) return R_TIMEOUT;
+  if (st != OtStatus::Ok) return R_BAD;
+  if (OtMaster::dataId(resp) != id) return R_BAD;  // answer to a different data ID
+  value = OtMaster::dataValue(resp);
+  OtMsgType t = OtMaster::msgType(resp);
+  if (t == OtMsgType::ReadAck || t == OtMsgType::WriteAck) return R_ACK;
+  if (t == OtMsgType::UnknownDataId) return R_UNKNOWN;
+  if (t == OtMsgType::DataInvalid) return R_INVALID;
   return R_BAD;
 }
 
-Res request(OpenThermMessageType type, uint8_t id, uint16_t data, uint16_t &value) {
-  unsigned long req = OpenTherm::buildRequest(type, (OpenThermMessageID)id, data);
-  unsigned long resp = ot.sendRequest(req);
-  Res r = classify(resp, value);
+Res request(OtMsgType type, uint8_t id, uint16_t data, uint16_t &value) {
+  uint32_t resp = 0;
+  OtStatus st = ot.transact(OtMaster::buildFrame(type, id, data), resp);
+  Res r = classify(st, resp, id, value);
   delay(120);  // required gap between frames
   return r;
 }
 
 void keepStatus() {
   // CH off, DHW on – the boiler does not heat the radiators during the scan
-  unsigned long resp = ot.setBoilerStatus(false, true, false, false, false);
   uint16_t v = 0;
-  statusRes = classify(resp, v);
+  statusRes = request(OtMsgType::ReadData, 0, MASTER_STATUS_CH_OFF_DHW_ON, v);
   if (statusRes == R_ACK) statusResponse = v;
-  delay(120);
   sinceStatus = 0;
 }
 
@@ -350,7 +354,7 @@ void loop() {
 
     case PH_READ: {
       uint16_t v = 0;
-      Res r = request(OpenThermMessageType::READ_DATA, (uint8_t)cursor, 0, v);
+      Res r = request(OtMsgType::ReadData, (uint8_t)cursor, 0, v);
       readRes[cursor].res = r;
       readRes[cursor].value = v;
       if (r == R_ACK || r == R_INVALID) {
@@ -386,7 +390,7 @@ void loop() {
       w.skipped = skip;
       if (!skip) {
         uint16_t v = 0;
-        w.res = request(OpenThermMessageType::WRITE_DATA, w.id, data, v);
+        w.res = request(OtMsgType::WriteData, w.id, data, v);
         w.value = v;
         Serial.printf("WRITE ID%-3d %s\n", w.id, resName(w.res));
       }
@@ -410,7 +414,7 @@ void loop() {
         }
       }
       uint16_t v = 0;
-      Res r = request(OpenThermMessageType::READ_DATA, 11, (uint16_t)(cursor << 8), v);
+      Res r = request(OtMsgType::ReadData, 11, (uint16_t)(cursor << 8), v);
       tspValues[cursor] = (r == R_ACK) ? v : 0xFFFF;
       if (++sinceStatus >= 4) keepStatus();
       if (++cursor >= tspCount) {
@@ -433,7 +437,7 @@ void loop() {
         }
       }
       uint16_t v = 0;
-      Res r = request(OpenThermMessageType::READ_DATA, 13, (uint16_t)(cursor << 8), v);
+      Res r = request(OtMsgType::ReadData, 13, (uint16_t)(cursor << 8), v);
       fhbValues[cursor] = (r == R_ACK) ? v : 0xFFFF;
       if (++sinceStatus >= 4) keepStatus();
       if (++cursor >= fhbCount) {

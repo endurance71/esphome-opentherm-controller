@@ -1,0 +1,179 @@
+# OpenTherm Gateway – hardware v1.0
+
+Designed by [endurance71](https://github.com/endurance71). © 2026 endurance71, [CC BY-NC-SA 4.0](../LICENSE): personal, non-commercial use with attribution; manufacturing or selling needs the author's permission.
+
+An original two-layer board: an isolated OpenTherm **master** port for the boiler, an OpenTherm **slave** port for an existing room thermostat (gateway mode), an on/off output, 1-Wire and I2C connectors and a status LED, around a soldered-in **ESP32 D1 mini**. Everything except the module and the connectors is SMD and assembled by JLCPCB.
+
+![PCB, 3D view](kicad/img/perspective.png)
+
+The OLED display and the push button sit in the 3D-printed enclosure and plug into the board with short cables (J6, J7). The version without a display is the same board with nothing plugged into J6.
+
+| | |
+|---|---|
+| Board | 92 × 60 mm, 2 layers, 1.6 mm, four M3 holes for an enclosure |
+| Power | 5 V from the ESP32 module's USB port (bottom edge) |
+| J1 BOILER | OpenTherm master, galvanically isolated, polarity-free |
+| J2 THERMOSTAT | OpenTherm slave for the old room thermostat (hardware ready, firmware: see below) |
+| J3 ON/OFF | dry contact, solid-state relay, 60 V / 0.8 A, low voltage only |
+| J4 1-WIRE | 3V3 / DQ / GND, for DS18B20 pipe sensors |
+| J5 I2C | Qwiic (JST-SH) for external I2C sensors |
+| J6 DISPLAY | JST-XH 4-pin to a 0.96" SSD1306 I2C OLED (128×64) in the enclosure lid. JP1/JP2 select the module's pin order (default GND, VCC, SCL, SDA; cut and re-bridge for VCC, GND modules), so a straight cable always works |
+| J7 BUTTON | JST-XH 2-pin to a momentary push button in the enclosure (to GND, GPIO36, 10 kΩ pull-up, 1 ms RC debounce) |
+| D6 | WS2812B status LED |
+
+J1–J4 are pluggable 5.08 / 3.81 mm terminal blocks: the cables go into screw plugs, the plugs go into the board through the enclosure wall. All field connectors are on the left edge, USB is on the bottom edge.
+
+| Top | Bottom |
+|---|---|
+| ![top](kicad/img/top.png) | ![bottom](kicad/img/bottom.png) |
+
+## How it works
+
+The numbers are checked against the OpenTherm Protocol Specification v2.2 by [`design_calc.py`](design_calc.py). Run it after changing any value; it exits with an error if a level leaves the spec window.
+
+### Boiler port (master PHY, isolated)
+
+The boiler is a current source. The thermostat signals by switching the line voltage, and the boiler answers by switching its current.
+
+- **Input protection:** a 33 V bidirectional TVS (D1), then a Schottky bridge (D2, D3, BAS40-04), so wire polarity does not matter.
+- **Voltage clamp (transmit):** a CJ431 shunt regulator (U3) holds the line at about **16.7 V** (spec 15–18 V). When the TX optocoupler U1 conducts, R4 joins the divider and the clamp drops to about **5.8–6.3 V**, the idle level (spec ≤ 7 V). A precise clamp replaces the zener and transistor chain of the usual designs.
+- **Current detector (receive):** the whole line current flows through a 22 Ω shunt (R1). Comparator U4 compares the shunt voltage with a fraction of the CJ431 reference. Thresholds are **13.2 mA rising and 12.2 mA falling** (spec 11.5–14.5 mA), set by resistors instead of an LED's forward voltage.
+- **RX opto drive:** above the threshold Q1 turns the RX optocoupler U2 on. Its LED current comes from the line and returns through the shunt, so it does not shift the threshold.
+- **Power budget:** the comparator runs straight from the clamp. There are no large capacitors on the line, so edges stay within 50 µs. The port takes about 1 mA for itself (spec ≤ 5 mA).
+- **Isolation:** the boiler side (top left, no copper pour) meets the ESP32 side only through U1 and U2, across a 5.8 mm gap.
+
+Logic levels match ESPHome's `opentherm` component:
+
+- `out_pin` HIGH = idle (low line voltage).
+- `in_pin` HIGH = high boiler current.
+- A pull-up keeps the line idle until the ESP32 drives it.
+
+### Thermostat port (slave PHY)
+
+- **Power:** a TPS61040 boost converter makes **23.8 V** from USB 5 V.
+- **Transmit:** op-amp U5A and MOSFET Q3 form a current sink for the thermostat loop. GPIO16 switches it between **6.9 mA idle** and **19.6 mA active** (spec 5–9 / 17–23 mA). A pull-up keeps it idle by default.
+- **Receive:** U5B compares the thermostat's voltage with **11.5 V** (spec threshold 9.5–12.5 V) and drives GPIO17.
+- **Protection:** a 50 mA PTC and a TVS.
+
+### Rest of the board
+
+- **On/off output:** a GAQY212GS photo-MOS relay on GPIO18. Use it for boilers or zones without OpenTherm, or as a fallback if OpenTherm turns out not to work.
+- **1-Wire:** GPIO5 with a 4.7 kΩ pull-up.
+- **I2C:** GPIO21 / GPIO22 with 4.7 kΩ pull-ups.
+- **WS2812B LED:** on GPIO19. It is powered through a diode from 5 V, so the 3.3 V data level is valid.
+- **ESP32 antenna:** it sits over a board cut-out with no copper around it.
+
+### GPIO map (ESP32 D1 mini)
+
+| GPIO | D1 mini pin | Function |
+|---|---|---|
+| 26 | D0 | OT boiler TX (`out_pin`) |
+| 23 | D7 | OT boiler RX (`in_pin`) |
+| 16 | D4 | OT thermostat TX |
+| 17 | D3 | OT thermostat RX |
+| 18 | D5 | on/off output |
+| 19 | D6 | status LED |
+| 5 | D8 | 1-Wire |
+| 21 / 22 | D2 / D1 | I2C SDA / SCL |
+| 36 | A0 | enclosure push button (J7) |
+
+The footprint uses the 16 inner D1-mini-compatible pins.
+
+- Check that your module labels them as above, with 3V3 and 5V at the USB end.
+- The USB edge is assumed 2.6 mm past the 3V3/5V pins (LOLIN D1 mini). Measure your module and adjust `USB_END` in `kicad/gen_pcb.py` if it differs.
+- An ESP8266 D1 mini does **not** fit this board's GPIO plan.
+
+Firmware:
+
+- [`firmware/esphome/gateway-board.yaml`](../firmware/esphome/gateway-board.yaml) sets up everything except the OpenTherm hub. Both ESPHome configs include it.
+- **Display version:** also add [`gateway-display.yaml`](../firmware/esphome/gateway-display.yaml) to `packages:`. It shows flow and return temperature, flame, modulation and Wi-Fi state.
+
+ESPHome's `opentherm` component is master-only, so the thermostat port stays idle with the stock firmware. Gateway mode (thermostat ↔ ESP32 ↔ boiler) needs an external component such as [sakrut/ESPHome-OpenTherm-Gateway](https://github.com/sakrut/ESPHome-OpenTherm-Gateway) (MIT). It is not integrated or tested here yet.
+
+## Files
+
+Everything is generated from [`kicad/circuit.py`](kicad/circuit.py) (parts, nets, LCSC numbers) by scripts. Edit the circuit there, not in KiCad, or your edits are overwritten on the next build.
+
+| File | What |
+|---|---|
+| `design_calc.py` | component values checked against the OpenTherm spec |
+| `kicad/circuit.py`, `kicad/lcsc.py` | the circuit and the JLCPCB part numbers |
+| `kicad/opentherm-gateway.kicad_sch` / `.kicad_pcb` / `.kicad_pro` | KiCad 10 project (generated, opens in KiCad) |
+| `kicad/gen_schematic.py`, `gen_pcb.py`, `route.py`, `fab_files.py` | generators: schematic, placement, Freerouting autoroute + GND pour, BOM/CPL |
+| `kicad/build.sh` | runs everything; `FREEROUTING=/path/to/freerouting-cli ./build.sh` |
+| `kicad/fab/opentherm-gateway-gerbers.zip` | **upload to JLCPCB** |
+| `kicad/fab/bom-jlcpcb.csv`, `cpl-jlcpcb.csv` | assembly files |
+| `kicad/fab/opentherm-gateway-schematic.pdf`, `kicad/img/schematic.svg` | schematic |
+
+Checks on the current files:
+
+- ERC: clean.
+- DRC: no errors and no unconnected pads. The remaining warnings are silkscreen clipped at the connector edge.
+- The schematic netlist matches `circuit.py`, and the PCB is linked to the schematic.
+
+## Ordering at JLCPCB
+
+1. **PCB:** upload `fab/opentherm-gateway-gerbers.zip`. Keep the defaults: 2 layers, 1.6 mm, 5 pcs, any colour.
+2. **PCB Assembly:** Economic, top side. Pick one BOM/CPL pair:
+   - **Series** (`bom-jlcpcb.csv`, `cpl-jlcpcb.csv`): JLCPCB places all 72 parts. Five of them are Extended parts with a $3 loading fee each, per order (≈ 63 PLN per order, ≈ 3 PLN per board at 20 boards).
+   - **Prototype** (`bom-jlcpcb-prototype.csv`, `cpl-jlcpcb-prototype.csv`): JLCPCB places 67 parts with no loading fees. You hand-solder the five Extended parts:
+
+     | Ref | Part | LCSC | Package |
+     |---|---|---|---|
+     | F1 | PTC fuse 50 mA, 60 V (JK-nSMD005/60V) | C2830235 | 1206 |
+     | L1 | 22 µH power inductor (SWPA4030S220MT) | C83472 | 4 × 4 mm |
+     | U7 | photo-MOS relay GAQY212GS (AQY212GS) | C7435107 | SOP-4, 2.54 mm |
+     | D6 | WS2812B RGB LED (XL-5050RGBC-2812B) | C2843785 | PLCC4 5050 |
+     | J5 | JST-SH 4-pin Qwiic (SM04B-SRSS-TB) | C51940130 | 1 mm pitch, optional |
+
+     For 2–10 boards this is cheaper; for a series it isn't worth your time.
+3. **Placement preview:** check the orientation of every part before paying. KiCad and JLCPCB rotation conventions differ for some packages; rotate in the preview where needed. Check especially:
+   - U1–U7: pin 1 dot
+   - D1–D7: cathode band; D6 is the LED corner marker
+   - Q1–Q4 and L1
+4. **Not assembled, solder these yourself:**
+   - the ESP32 D1 mini
+   - J1–J3: pluggable header 2EDGRC-5.08-2P, LCSC C3697, plus plug 2EDGK-5.08-2P, C71370
+   - J4: header 15EDGRC-3.81-3P, C8406, plus plug C8413
+   - J6 DISPLAY (JST-XH 4-pin, C144395) and J7 BUTTON (JST-XH 2-pin, C158012)
+   - in the enclosure: a 0.96" SSD1306 I2C OLED module and a momentary push button, each on a JST-XH cable. Check the OLED's pin order and set JP1/JP2 to match.
+
+You can add the connectors to the same JLCPCB order as loose LCSC parts, or buy them at TME.
+
+Before ordering, check the part classes in the JLCPCB BOM step. Promo-Extended status can change; a part that turns Extended adds $3.
+
+## Cost estimate (December 2026, shipped to Poland, 1 USD = 4.08 PLN)
+
+| Item | USD |
+|---|---|
+| 5 PCBs (92 × 60 mm, ≤ 100 × 100 tier), lead-free HASL | ≈ 5.10 |
+| Economic PCBA setup + stencil | 9.71 |
+| 172 SMD joints × 2 boards | 0.55 |
+| 5 Extended part types (PTC, inductor, photo-MOS, WS2812B, JST-SH) × $3.07 | 15.35 |
+| Parts for 2 boards (≈ $2.90 each) + JLC attrition / minimum quantities | ≈ 9 |
+| Shipping (Global Direct Line) | ≈ 3 |
+| **Subtotal** | **≈ 42.7** |
+| + VAT 23 % | ≈ 52.5 (≈ 214 PLN) |
+| + EU €3 duty and €2 handling on parcels ≤ €150 (since 2026) | ≈ 22 PLN |
+
+| Per order of 2 complete gateways | PLN |
+|---|---|
+| JLCPCB: 2 assembled + 3 bare boards | ≈ 236 |
+| 2 × ESP32 D1 mini (AliExpress ≈ 15 PLN, Polish shops ≈ 36 PLN) | 30–72 |
+| Connectors and plugs for 2 boards (LCSC with the order, or TME + shipping) | 10–27 |
+| Display version: 0.96" SSD1306 I2C OLED + push button + 2 JST-XH cables, per gateway | ≈ 15–25 |
+| **Total for 2 gateways** | **≈ 280–335 (≈ 140–170 per gateway)** |
+
+These are estimates from the published price lists. JLCPCB shows the exact price after the BOM/CPL upload.
+
+The biggest single item is the five Extended loading fees ($15). Leaving out the WS2812B and the JST-SH Qwiic socket saves about $6.
+
+## Assembly (your part)
+
+1. **Connectors:** solder J1–J4 from the top. They are the tallest parts, and the board rests on them.
+2. **ESP32 module:** put the 2 × 8 male headers that come with it into this board, long side down. Put the module on top, with the USB end on the board edge. Solder the module side first, then the board side.
+3. **Check before the first power-up:** with a multimeter, J1 must have no continuity to GND or to J2.
+4. **First power-up:** connect USB with nothing on J1–J4. Flash `firmware/esphome/opentherm-diagnostic.yaml`. Expected:
+   - the status LED appears in Home Assistant
+   - J2 measures about 23–24 V open-circuit
+   - J1 stays at 0 V: the boiler port is powered by the boiler

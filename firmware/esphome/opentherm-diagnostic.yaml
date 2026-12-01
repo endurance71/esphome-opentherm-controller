@@ -1,6 +1,7 @@
 # OpenTherm – DIAGNOSTIC config (full OpenTherm read-out)
 # First test with a new boiler. Prepared for the ACV ILEA (boilers/acv-ilea/), works with any OpenTherm boiler.
-# ESP32-WROOM + OpenTherm adapter: GPIO21 = RX (input), GPIO22 = TX (output)
+# OpenTherm gateway board v1.0 (hardware/kicad), ESP32 D1 mini: GPIO23 = OT RX (input), GPIO26 = OT TX (output)
+# Board peripherals (on/off output, 1-Wire, I2C, status LED): gateway-board.yaml
 #
 # Safe settings for the test:
 #  - Central heating starts OFF (turn it on by hand in Home Assistant)
@@ -17,7 +18,10 @@ esphome:
   friendly_name: ${friendly_name}
 
 esp32:
-  board: esp32dev
+  board: esp32dev        # ESP32 D1 mini = ESP32-WROOM-32
+
+packages:
+  board: !include gateway-board.yaml
 
 logger:
   level: DEBUG          # the logs show the boiler's response type for every message
@@ -41,8 +45,8 @@ wifi:
 captive_portal:
 
 opentherm:
-  in_pin: GPIO21
-  out_pin: GPIO22
+  in_pin: GPIO23
+  out_pin: GPIO26
 
 # ---------- CONTROL ----------
 switch:
@@ -68,8 +72,10 @@ number:
 sensor:
   - platform: opentherm
     t_boiler:
+      id: ot_t_boiler
       name: "Flow temperature"
     t_ret:
+      id: ot_t_ret
       name: "Return temperature"
     t_dhw:
       name: "DHW temperature"
@@ -90,6 +96,7 @@ sensor:
     dhw_flow_rate:
       name: "DHW flow rate"
     rel_mod_level:
+      id: ot_mod
       name: "Burner modulation"
     fan_speed:
       name: "Fan speed"
@@ -142,6 +149,7 @@ binary_sensor:
   - platform: opentherm
     # operating state
     flame_on:
+      id: ot_flame
       name: "Flame"
     ch_active:
       name: "Central heating active"

@@ -1,13 +1,12 @@
 # esphome-opentherm-controller
 
-A DIY OpenTherm thermostat for gas boilers: a through-hole adapter on a perfboard, an ESP32 running ESPHome and Home Assistant on top.
+An OpenTherm thermostat and gateway for gas boilers, designed by [endurance71](https://github.com/endurance71): an original ESP32 board (JLCPCB-assembled), ESPHome and Home Assistant on top.
 
 It goes further than turning the boiler on and off. The ESP32 sets the **flow temperature** continuously from a **weather curve** with a slow **room correction**, so a condensing boiler runs long, at a low flame and with a cool return. That is where condensing boilers save gas.
 
 > **Status: work in progress, not field-tested yet.**
-> - Both ESPHome configs validate and compile (ESPHome 2026.10.2, ESP32, ESP-IDF 5.5.6).
-> - The adapter layout passes the netlist check.
-> - The first adapter is being built.
+> - The board passes ERC and DRC, and its levels are checked against the OpenTherm spec (`hardware/design_calc.py`). It has not been manufactured yet.
+> - The ESPHome configs compiled (ESPHome 2026.10.2) before the move to the new board. The new pins and the board package (`gateway-board.yaml`) have not been run through `esphome config` yet.
 > - The first target boiler (ACV ILEA 18/25) is not yet confirmed to speak OpenTherm on its thermostat input.
 >
 > Results will be added under [`boilers/`](boilers/).
@@ -16,19 +15,18 @@ It goes further than turning the boiler on and off. The ESP32 sets the **flow te
 
 ```
 hardware/
-  schematic.svg             adapter schematic (Ihor Melnyk's circuit + TX/RX LEDs + header)
-  board-top.svg             perfboard layout, component side
-  board-bottom.svg          perfboard layout, solder side (mirrored), wire traces
-  board_layout.py           board model + netlist check (source of truth for the layout)
-  bom.csv                   parts list with example TME part numbers
+  README.md                 the board: how it works, GPIO map, ordering at JLCPCB, cost, assembly
+  design_calc.py            component values checked against the OpenTherm v2.2 spec
+  kicad/                    KiCad 10 project generated from circuit.py, Gerbers + BOM/CPL in kicad/fab/
 firmware/esphome/
+  gateway-board.yaml        board peripherals (on/off output, 1-Wire, I2C, status LED), included by both configs
+  gateway-display.yaml      optional OLED page for the display version
   opentherm-diagnostic.yaml first test: reads everything, central heating starts OFF
   opentherm-weather-curve.yaml  target: weather curve + room P/I correction
   secrets.example.yaml
 firmware/arduino/OpenThermScanner/
   OpenThermScanner.ino      deep scan of data IDs 1–255, safe write tests, TSP/FHB, web report
 docs/
-  build-guide.html          interactive build guide: schematic, board views, wiring, BOM
   control-plan.html         interactive control plan with a curve calculator
 boilers/
   acv-ilea/                 notes for ACV ILEA (Atlantic Naia 2 platform)
@@ -38,28 +36,23 @@ Docs, firmware comments and Home Assistant entity names are in English. Open the
 
 ## Hardware
 
-- **ESP32-WROOM DevKit**, powered from 5 V USB. `GPIO21` = RX (input from the adapter), `GPIO22` = TX (output to the adapter).
-- **Adapter**: Ihor Melnyk's OpenTherm adapter circuit (MIT), plus two LEDs for TX/RX and a 1×4 pin header.
-  - The boiler side is powered from the OpenTherm line itself and isolated from the ESP32 by two PC817 optocouplers.
-  - The grounds of the two sides are **not** connected.
-- **Board**: a **dot-type perfboard** with a separate pad on each hole. A stripboard will not work with this layout. It needs at least 19 × 29 holes at 2.54 mm; a common 7 × 9 cm board fits.
-- If you change the layout, run `python3 hardware/board_layout.py`. It must print `NETLIST OK`.
+![OpenTherm Gateway PCB](hardware/kicad/img/perspective.png)
 
-### Schematic
+The gateway board is an original design ([hardware/README.md](hardware/README.md)):
 
-The boiler side (left) is powered from the OpenTherm line. The ESP32 side (right) runs on 3.3 V. The two sides are linked only through the optocouplers.
+- **Boiler port (J1):** an OpenTherm master, galvanically isolated by two optocouplers, polarity-free.
+  - A CJ431 precision clamp sends (16.7 V active, about 6 V idle).
+  - A shunt and a comparator receive, with a 13 mA threshold and hysteresis.
+- **Thermostat port (J2):** an OpenTherm slave (a 24 V switched current sink) for the existing room thermostat in gateway mode.
+- **On/off output (J3):** a solid-state relay, as a fallback for boilers without OpenTherm.
+- **1-Wire (J4)** for DS18B20 pipe sensors, **I2C** (Qwiic), a **WS2812B** status LED.
+- **Optional 0.96" OLED and a push button** in the enclosure, on JST-XH cables (J6 DISPLAY, J7 BUTTON). With or without them, the board, Gerbers and JLCPCB BOM are the same.
+- **ESP32 D1 mini** soldered in. Its USB powers the board.
+- **Assembly and cost:**
+  - JLCPCB places all SMD parts; you solder the module and the connectors.
+  - About 140–170 PLN per complete gateway when ordering two. The breakdown is in the hardware README.
 
-![OpenTherm adapter schematic](hardware/schematic.svg)
-
-### Perfboard layout
-
-Component side. Holes are named by row letter and column number. Columns 21–22 under the optocouplers stay empty as the isolation gap.
-
-![Perfboard, component side](hardware/board-top.svg)
-
-Solder side, mirrored. Each silver line is a wire trace; the full trace and placement tables are in the [build guide](docs/build-guide.html).
-
-![Perfboard, solder side with wire traces](hardware/board-bottom.svg)
+GPIOs: OpenTherm RX `GPIO23`, TX `GPIO26`. The full map is in [hardware/README.md](hardware/README.md).
 
 ## Firmware
 
@@ -91,7 +84,7 @@ Copy `secrets.example.yaml` to `secrets.yaml` and fill it in. Both configs use t
 
 - **This drives a gas boiler.** The boiler's own electronics keep handling flame, overheat and pressure safety. The ESP32 is only the thermostat (OpenTherm master).
 - The firmware writes **only** the CH flow setpoint (ID 1), within 20–60 °C. The DHW setpoint (ID 56) and max CH setpoint (ID 57) are read-only. The ESPHome configs write nothing else. The scanner additionally sets max modulation (ID 14) to 100 % and writes ID 56/57 back with the values it has just read.
-- Connect the adapter only to the boiler's low-voltage room-thermostat / OpenTherm terminals. **Never to 230 V.**
+- Connect the BOILER port only to the boiler's low-voltage room-thermostat / OpenTherm terminals. **Never to 230 V.** The same applies to the ON/OFF output (60 V max).
 - Before the first test, write down the boiler's current settings and keep the old thermostat or relay wiring ready to put back.
 
 ## Compatibility
@@ -111,9 +104,8 @@ Pull requests with results from other boilers are welcome.
 
 ## Credits and licenses
 
-- The adapter circuit is by Ihor Melnyk: [OpenTherm Adapter](https://ihormelnyk.com/opentherm_adapter) (MIT). The [xyzroe/OpenTherm-TTL-adapter](https://github.com/xyzroe/OpenTherm-TTL-adapter) schematic (CC BY-NC-SA 4.0) was used as a reading reference. No files from it are included here.
-- [ESPHome OpenTherm component](https://esphome.io/components/opentherm/).
-- The Arduino scanner uses [ihormelnyk/opentherm_library](https://github.com/ihormelnyk/opentherm_library) (MIT).
-- Everything in this repository is released under the [MIT License](LICENSE).
+- The gateway hardware is an original design for this project, checked against the OpenTherm Protocol Specification v2.2.
+- The Arduino scanner has its own OpenTherm driver, written from the same specification.
+- Designed by [endurance71](https://github.com/endurance71). Licensed under [CC BY-NC-SA 4.0](LICENSE): free for personal, non-commercial use with attribution; commercial use (manufacturing, selling) needs permission from the author.
 
 Use at your own risk. If in doubt, ask a heating engineer.
