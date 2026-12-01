@@ -1,8 +1,8 @@
 #!/bin/sh
 # Fab outputs for JLCPCB from the KiCad project in this folder.
 #   fab/opentherm-gateway-gerbers.zip   upload this (Gerbers + Excellon drill)
-#   fab/bom-jlcpcb.csv, fab/cpl-jlcpcb.csv   for JLCPCB assembly
-#   fab/opentherm-gateway-schematic.pdf, img/*.png
+#   fab/bom-jlcpcb*.csv, fab/cpl-jlcpcb*.csv   JLCPCB assembly (series, and -prototype without Extended parts)
+#   fab/opentherm-gateway-schematic.pdf, img/*.png   (fab/gerbers/ is a local working folder)
 # Run gen_schematic.py, gen_pcb.py and route.py first (see README).
 set -eu
 cd "$(dirname "$0")"
@@ -22,8 +22,6 @@ rm -f fab/opentherm-gateway-gerbers.zip
 (cd fab/gerbers && zip -q ../opentherm-gateway-gerbers.zip ./*)
 "$PY" fab_files.py 2>&1 | grep -v -E "stdpbase|memory leak"
 kicad-cli sch export pdf -o fab/opentherm-gateway-schematic.pdf opentherm-gateway.kicad_sch >/dev/null
-kicad-cli sch export svg -o img/ --exclude-drawing-sheet opentherm-gateway.kicad_sch >/dev/null
-mv img/opentherm-gateway.svg img/schematic.svg
 
 kicad-cli pcb render --side top --quality high -w 2000 -h 1400 --background opaque -o img/top.png "$PCB" >/dev/null
 kicad-cli pcb render --side bottom --quality high -w 2000 -h 1400 --background opaque -o img/bottom.png "$PCB" >/dev/null
