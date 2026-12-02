@@ -19,7 +19,7 @@ hardware/
   design_calc.py            component values checked against the OpenTherm v2.2 spec
   kicad/                    KiCad 10 project generated from circuit.py, Gerbers + BOM/CPL in kicad/fab/
 firmware/esphome/
-  gateway-board.yaml        board peripherals (on/off output, 1-Wire, I2C, status LED), included by both configs
+  gateway-board.yaml        board peripherals (on/off output, 1-Wire, I2C for the display, status LED), included by both configs
   gateway-display.yaml      optional OLED page for the display version
   opentherm-diagnostic.yaml first test: reads everything, central heating starts OFF
   opentherm-weather-curve.yaml  target: weather curve + room P/I correction
@@ -45,12 +45,12 @@ The gateway board is an original design ([hardware/README.md](hardware/README.md
   - A shunt and a comparator receive, with a 13 mA threshold and hysteresis.
 - **Thermostat port (J2):** an OpenTherm slave (a 24 V switched current sink) for the existing room thermostat in gateway mode.
 - **On/off output (J3):** a solid-state relay, as a fallback for boilers without OpenTherm.
-- **1-Wire (J4)** for DS18B20 pipe sensors, **I2C** (Qwiic), a **WS2812B** status LED.
-- **Optional 0.96" OLED and a push button** in the enclosure, on JST-XH cables (J6 DISPLAY, J7 BUTTON). With or without them, the board, Gerbers and JLCPCB BOM are the same.
-- **ESP32 D1 mini** soldered in. Its USB powers the board.
+- **1-Wire (J4)** for DS18B20 pipe sensors (any number on one bus), a **WS2812B** status LED.
+- **Optional 0.96" OLED and a push button** in the enclosure, on Dupont cables to 2.54 mm pin headers (J6 DISPLAY, J7 BUTTON). With or without them, the board, Gerbers and JLCPCB BOM are the same.
+- **ESP32 D1 mini** plugged into two 1×8 female pin headers (2.54 mm), so you can swap or reflash it off the board. Its USB powers the board.
 - **Assembly and cost:**
-  - JLCPCB places all SMD parts; you solder the module and the connectors.
-  - About 140–170 PLN per complete gateway when ordering two. The breakdown is in the hardware README.
+  - JLCPCB places all SMD parts; you solder the connectors and the two female headers, and plug the module in.
+  - About 135–160 PLN per complete gateway when ordering two. The breakdown is in the hardware README.
 
 GPIOs: OpenTherm RX `GPIO23`, TX `GPIO26`. The full map is in [hardware/README.md](hardware/README.md).
 

@@ -5,7 +5,7 @@
 #   GPIO26 OT boiler TX (opentherm out_pin)   GPIO23 OT boiler RX (opentherm in_pin)
 #   GPIO16 OT thermostat TX                   GPIO17 OT thermostat RX   (gateway mode, see README)
 #   GPIO18 on/off output (solid-state relay)  GPIO19 status LED (WS2812B)
-#   GPIO5  1-Wire (DS18B20)                   GPIO21 SDA, GPIO22 SCL (Qwiic / OLED header)
+#   GPIO5  1-Wire (DS18B20)                   GPIO21 SDA, GPIO22 SCL (J6 OLED header)
 #   GPIO36 enclosure push button (J7, to GND, external pull-up)
 #
 # Thermostat port: the board's 24 V current-source PHY is ready, but ESPHome's
