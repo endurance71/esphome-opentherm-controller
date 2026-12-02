@@ -2,7 +2,7 @@
 
 Designed by [endurance71](https://github.com/endurance71). © 2026 endurance71, [CC BY-NC-SA 4.0](../LICENSE): personal, non-commercial use with attribution; manufacturing or selling needs the author's permission.
 
-An original two-layer board: an isolated OpenTherm **master** port for the boiler, an OpenTherm **slave** port for an existing room thermostat (gateway mode), an on/off output, 1-Wire and I2C connectors and a status LED, around a soldered-in **ESP32 D1 mini**. Everything except the module and the connectors is SMD and assembled by JLCPCB.
+An original two-layer board: an isolated OpenTherm **master** port for the boiler, an OpenTherm **slave** port for an existing room thermostat (gateway mode), an on/off output, a 1-Wire connector, a display header and a status LED, around a plug-in **ESP32 D1 mini** in two 1×8 female pin headers. Everything except the module, its headers and the connectors is SMD and assembled by JLCPCB.
 
 ![PCB, 3D view](kicad/img/perspective.png)
 
@@ -12,13 +12,13 @@ The OLED display and the push button sit in the 3D-printed enclosure and plug in
 |---|---|
 | Board | 92 × 60 mm, 2 layers, 1.6 mm, four M3 holes for an enclosure |
 | Power | 5 V from the ESP32 module's USB port (bottom edge) |
+| ESP32 | ESP32 D1 mini in 2 × 1×8 female headers, 2.54 mm, 8.5 mm high. The module sits about 11 mm above the board, its top about 15 mm |
 | J1 BOILER | OpenTherm master, galvanically isolated, polarity-free |
 | J2 THERMOSTAT | OpenTherm slave for the old room thermostat (hardware ready, firmware: see below) |
 | J3 ON/OFF | dry contact, solid-state relay, 60 V / 0.8 A, low voltage only |
 | J4 1-WIRE | 3V3 / DQ / GND, for DS18B20 pipe sensors |
-| J5 I2C | Qwiic (JST-SH) for external I2C sensors |
-| J6 DISPLAY | JST-XH 4-pin to a 0.96" SSD1306 I2C OLED (128×64) in the enclosure lid. JP1/JP2 select the module's pin order (default GND, VCC, SCL, SDA; cut and re-bridge for VCC, GND modules), so a straight cable always works |
-| J7 BUTTON | JST-XH 2-pin to a momentary push button in the enclosure (to GND, GPIO36, 10 kΩ pull-up, 1 ms RC debounce) |
+| J6 DISPLAY | 1×4 pin header, 2.54 mm, to a 0.96" SSD1306 I2C OLED (128×64) in the enclosure lid. These modules come with the same 2.54 mm pin header, so a 4-wire female–female Dupont cable fits both ends. JP1/JP2 select the module's pin order (default GND, VCC, SCL, SDA; cut and re-bridge for VCC, GND modules), so a straight cable always works |
+| J7 BUTTON | 1×2 pin header, 2.54 mm, to a momentary push button in the enclosure (to GND, GPIO36, 10 kΩ pull-up, 1 ms RC debounce). Panel buttons usually come with solder lugs or loose wires: solder or crimp a 2-pin Dupont plug on them |
 | D6 | WS2812B status LED |
 
 J1–J4 are pluggable 5.08 / 3.81 mm terminal blocks: the cables go into screw plugs, the plugs go into the board through the enclosure wall. All field connectors are on the left edge, USB is on the bottom edge.
@@ -59,7 +59,7 @@ Logic levels match ESPHome's `opentherm` component:
 
 - **On/off output:** a GAQY212GS photo-MOS relay on GPIO18. Use it for boilers or zones without OpenTherm, or as a fallback if OpenTherm turns out not to work.
 - **1-Wire:** GPIO5 with a 4.7 kΩ pull-up.
-- **I2C:** GPIO21 / GPIO22 with 4.7 kΩ pull-ups.
+- **I2C:** GPIO21 / GPIO22 with 4.7 kΩ pull-ups, for the OLED on J6.
 - **WS2812B LED:** on GPIO19. It is powered through a diode from 5 V, so the 3.3 V data level is valid.
 - **ESP32 antenna:** it sits over a board cut-out with no copper around it.
 
@@ -115,8 +115,8 @@ Checks on the current files:
 
 1. **PCB:** upload `fab/opentherm-gateway-gerbers.zip`. Keep the defaults: 2 layers, 1.6 mm, 5 pcs, any colour.
 2. **PCB Assembly:** Economic, top side. Pick one BOM/CPL pair:
-   - **Series** (`bom-jlcpcb.csv`, `cpl-jlcpcb.csv`): JLCPCB places all 72 parts. Five of them are Extended parts with a $3 loading fee each, per order (≈ 63 PLN per order, ≈ 3 PLN per board at 20 boards).
-   - **Prototype** (`bom-jlcpcb-prototype.csv`, `cpl-jlcpcb-prototype.csv`): JLCPCB places 67 parts with no loading fees. You hand-solder the five Extended parts:
+   - **Series** (`bom-jlcpcb.csv`, `cpl-jlcpcb.csv`): JLCPCB places all 71 parts. Four of them are Extended parts with a $3 loading fee each, per order (≈ 50 PLN per order, ≈ 2.5 PLN per board at 20 boards).
+   - **Prototype** (`bom-jlcpcb-prototype.csv`, `cpl-jlcpcb-prototype.csv`): JLCPCB places 67 parts with no loading fees. You hand-solder the four Extended parts:
 
      | Ref | Part | LCSC | Package |
      |---|---|---|---|
@@ -124,7 +124,6 @@ Checks on the current files:
      | L1 | 22 µH power inductor (SWPA4030S220MT) | C83472 | 4 × 4 mm |
      | U7 | photo-MOS relay GAQY212GS (AQY212GS) | C7435107 | SOP-4, 2.54 mm |
      | D6 | WS2812B RGB LED (XL-5050RGBC-2812B) | C2843785 | PLCC4 5050 |
-     | J5 | JST-SH 4-pin Qwiic (SM04B-SRSS-TB) | C51940130 | 1 mm pitch, optional |
 
      For 2–10 boards this is cheaper; for a series it isn't worth your time.
 3. **Placement preview:** check the orientation of every part before paying. KiCad and JLCPCB rotation conventions differ for some packages; rotate in the preview where needed. Check especially:
@@ -132,11 +131,11 @@ Checks on the current files:
    - D1–D7: cathode band; D6 is the LED corner marker
    - Q1–Q4 and L1
 4. **Not assembled, solder these yourself:**
-   - the ESP32 D1 mini
+   - 2 × female pin header 1×8, 2.54 mm, 8.5 mm high (many ESP32 D1 mini come with them; otherwise any 1×40 strip cut to length)
    - J1–J3: pluggable header 2EDGRC-5.08-2P, LCSC C3697, plus plug 2EDGK-5.08-2P, C71370
    - J4: header 15EDGRC-3.81-3P, C8406, plus plug C8413
-   - J6 DISPLAY (JST-XH 4-pin, C144395) and J7 BUTTON (JST-XH 2-pin, C158012)
-   - in the enclosure: a 0.96" SSD1306 I2C OLED module and a momentary push button, each on a JST-XH cable. Check the OLED's pin order and set JP1/JP2 to match.
+   - J6 DISPLAY and J7 BUTTON: male pin header 2.54 mm, 1×4 and 1×2 (cut from any 1×40 strip). The board has only the holes; nothing is placed by JLCPCB
+   - in the enclosure: a 0.96" SSD1306 I2C OLED module and a momentary push button, each on a female–female Dupont cable. Check the OLED's pin order and set JP1/JP2 to match.
 
 You can add the connectors to the same JLCPCB order as loose LCSC parts, or buy them at TME.
 
@@ -148,30 +147,34 @@ Before ordering, check the part classes in the JLCPCB BOM step. Promo-Extended s
 |---|---|
 | 5 PCBs (92 × 60 mm, ≤ 100 × 100 tier), lead-free HASL | ≈ 5.10 |
 | Economic PCBA setup + stencil | 9.71 |
-| 172 SMD joints × 2 boards | 0.55 |
-| 5 Extended part types (PTC, inductor, photo-MOS, WS2812B, JST-SH) × $3.07 | 15.35 |
+| 166 SMD joints × 2 boards | 0.53 |
+| 4 Extended part types (PTC, inductor, photo-MOS, WS2812B) × $3.07 | 12.28 |
 | Parts for 2 boards (≈ $2.90 each) + JLC attrition / minimum quantities | ≈ 9 |
 | Shipping (Global Direct Line) | ≈ 3 |
-| **Subtotal** | **≈ 42.7** |
-| + VAT 23 % | ≈ 52.5 (≈ 214 PLN) |
+| **Subtotal** | **≈ 39.6** |
+| + VAT 23 % | ≈ 48.7 (≈ 199 PLN) |
 | + EU €3 duty and €2 handling on parcels ≤ €150 (since 2026) | ≈ 22 PLN |
 
 | Per order of 2 complete gateways | PLN |
 |---|---|
-| JLCPCB: 2 assembled + 3 bare boards | ≈ 236 |
-| 2 × ESP32 D1 mini (AliExpress ≈ 15 PLN, Polish shops ≈ 36 PLN) | 30–72 |
-| Connectors and plugs for 2 boards (LCSC with the order, or TME + shipping) | 10–27 |
-| Display version: 0.96" SSD1306 I2C OLED + push button + 2 JST-XH cables, per gateway | ≈ 15–25 |
-| **Total for 2 gateways** | **≈ 280–335 (≈ 140–170 per gateway)** |
+| JLCPCB: 2 assembled + 3 bare boards | ≈ 221 |
+| 2 × ESP32 D1 mini (AliExpress ≈ 15 PLN, Polish shops ≈ 36 PLN) + 4 × 1×8 female headers (≈ 1 PLN each) | 34–76 |
+| Connectors and plugs for 2 boards, J1–J4 (LCSC with the order, or TME + shipping) | 10–27 |
+| Display version: 0.96" SSD1306 I2C OLED + push button + Dupont cables, per gateway | ≈ 15–25 |
+| **Total for 2 gateways** | **≈ 270–320 (≈ 135–160 per gateway)** |
 
 These are estimates from the published price lists. JLCPCB shows the exact price after the BOM/CPL upload.
 
-The biggest single item is the five Extended loading fees ($15). Leaving out the WS2812B and the JST-SH Qwiic socket saves about $6.
+The biggest single item is the four Extended loading fees ($12). Leaving out the WS2812B saves about $3.
 
 ## Assembly (your part)
 
 1. **Connectors:** solder J1–J4 from the top. They are the tallest parts, and the board rests on them.
-2. **ESP32 module:** put the 2 × 8 male headers that come with it into this board, long side down. Put the module on top, with the USB end on the board edge. Solder the module side first, then the board side.
+2. **ESP32 module:**
+   - Solder the two 1×8 female headers into this board from the top. To keep them straight, plug them onto the module's male headers first, put the whole stack on the board and solder the board side.
+   - Solder the male headers into the module (inner D1-mini rows, short side into the module) if it came without them.
+   - Plug the module in with the USB end on the board edge. Check the orientation against the silkscreen labels (3V3 and 5V at the USB end) before powering up: a module plugged in rotated by 180° gets the board's 5 V on its RST pin.
+   - The enclosure needs room for the module's height (top about 15 mm above the board) and a USB cut-out about 11–14 mm above the board.
 3. **Check before the first power-up:** with a multimeter, J1 must have no continuity to GND or to J2.
 4. **First power-up:** connect USB with nothing on J1–J4. Flash `firmware/esphome/opentherm-diagnostic.yaml`. Expected:
    - the status LED appears in Home Assistant

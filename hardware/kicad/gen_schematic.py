@@ -80,7 +80,7 @@ BLOCKS = [   # (name, x, y, columns, title)
     ('Thermostat port', 30, 175, 11, 'THERMOSTAT PORT - OpenTherm slave PHY, switched current sink from 24 V'),
     ('24 V boost', 30, 285, 5, '24 V BOOST for the thermostat line'),
     ('ESP32', 200, 285, 3, 'ESP32 D1 MINI'),
-    ('I/O', 310, 285, 7, 'ON/OFF OUTPUT, 1-WIRE, I2C, STATUS LED'),
+    ('I/O', 310, 285, 7, 'ON/OFF OUTPUT, 1-WIRE, DISPLAY, STATUS LED'),
 ]
 DX, DY = 30.48, 27.94
 

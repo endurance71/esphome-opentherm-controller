@@ -109,7 +109,7 @@ PARTS = {
     'C10': C('10u', '+3V3', 'GND', ESP),
     'C11': C('100n', '+3V3', 'GND', ESP),
 
-    # ---- On/off output, 1-Wire, I2C, status LED ----------------------------------------
+    # ---- On/off output, 1-Wire, display, status LED-------------------------------------
     'U7':  Part('Relay_SolidState:CPC1017N', 'GAQY212GS', 'Package_SO:SO-4_4.4x4.3mm_P2.54mm', 'C7435107',
                 {'1': 'SSRA', '2': 'GND', '3': 'SW1', '4': 'SW2'}, IO, 'jlc'),
     'R30': R('330', 'SSR', 'SSRA', IO),
@@ -118,15 +118,14 @@ PARTS = {
     'J4':  Part('Connector_Generic:Conn_01x03', '1-Wire', PLUG3, 'C8406', {'1': '+3V3', '2': 'OW', '3': 'GND'}, IO, 'diy'),
     'R32': R('4.7k', '+3V3', 'OW_IO', IO),
     'R33': R('33', 'OW_IO', 'OW', IO),
-    'J5':  Part('Connector_Generic:Conn_01x04', 'Qwiic I2C', 'Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal',
-                'C51940130', {'1': 'GND', '2': '+3V3', '3': 'SDA', '4': 'SCL'}, IO, 'jlc'),
     # DISPLAY: cable to a 0.96" SSD1306 I2C OLED (128x64) mounted in the enclosure lid.
     # OLED modules come with GND,VCC,... or VCC,GND,... pin order: JP1/JP2 pick it (default GND,VCC).
-    'J6':  Part('Connector_Generic:Conn_01x04', 'DISPLAY', 'Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical',
-                'C144395', {'1': 'OLED1', '2': 'OLED2', '3': 'SCL', '4': 'SDA'}, IO, 'diy'),
+    # J6/J7 are 2.54 mm male pin headers: OLED modules ship with pin headers, so a plain Dupont F-F cable fits.
+    'J6':  Part('Connector_Generic:Conn_01x04', 'DISPLAY', 'Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical',
+                None, {'1': 'OLED1', '2': 'OLED2', '3': 'SCL', '4': 'SDA'}, IO, 'diy'),
     # BUTTON: momentary push button in the enclosure (display pages / functions), to GND.
-    'J7':  Part('Connector_Generic:Conn_01x02', 'BUTTON', 'Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical',
-                'C158012', {'1': 'BTN', '2': 'GND'}, IO, 'diy'),
+    'J7':  Part('Connector_Generic:Conn_01x02', 'BUTTON', 'Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical',
+                None, {'1': 'BTN', '2': 'GND'}, IO, 'diy'),
     'R37': R('10k', '+3V3', 'IO36', IO),                       # GPIO36 has no internal pull-up
     'R38': R('1k', 'BTN', 'IO36', IO),
     'C13': C('100n', 'IO36', 'GND', IO),                       # 1 ms debounce
@@ -144,8 +143,8 @@ PARTS = {
 }
 
 # JLCPCB "Extended" parts ($3 loading fee per part type per order). The prototype BOM leaves
-# them out and you hand-solder them (all have visible leads/pads: 1206, 4x4 mm, SOP-4, PLCC4, JST-SH).
-EXTENDED = ['F1', 'L1', 'U7', 'D6', 'J5']
+# them out and you hand-solder them (all have visible leads/pads: 1206, 4x4 mm, SOP-4, PLCC4).
+EXTENDED = ['F1', 'L1', 'U7', 'D6']
 
 # nets on the isolated boiler side; everything else shares GND with the ESP32
 ISOLATED = {'BL1', 'BL2', 'BP', 'BN', 'LGND', 'REF', 'TXC', 'CMPN', 'CMPP', 'CMPO', 'VCMP', 'RXLA', 'RXLK'}
