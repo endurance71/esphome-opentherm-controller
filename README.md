@@ -47,7 +47,7 @@ The gateway board is an original design ([hardware/README.md](hardware/README.md
 - **On/off output (J3):** a solid-state relay, as a fallback for boilers without OpenTherm.
 - **1-Wire (J4)** for DS18B20 pipe sensors (any number on one bus), a **WS2812B** status LED.
 - **Optional 0.96" OLED and a push button** in the enclosure, on Dupont cables to 2.54 mm pin headers (J6 DISPLAY, J7 BUTTON). With or without them, the board, Gerbers and JLCPCB BOM are the same.
-- **ESP32 D1 mini** plugged into two 1×8 female pin headers (2.54 mm), so you can swap or reflash it off the board. Its USB powers the board.
+- **ESP32 D1 mini** plugged into two 1×10 female pin headers (2.54 mm), so you can swap or reflash it off the board. Its USB powers the board.
 - **Assembly and cost:**
   - JLCPCB places all SMD parts; you solder the connectors and the two female headers, and plug the module in.
   - About 135–160 PLN per complete gateway when ordering two. The breakdown is in the hardware README.

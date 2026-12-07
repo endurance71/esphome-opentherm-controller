@@ -36,14 +36,14 @@ def cj431():
         if p[1] == 'Datasheet': p[2] = 'https://www.lcsc.com/datasheet/C3113.pdf'
     return s
 
-LEFT = ['RST', 'A0', 'D0', 'D5', 'D6', 'D7', 'D8', '3V3']
-RIGHT = ['TX', 'RX', 'D1', 'D2', 'D3', 'D4', 'G', '5V']
+LEFT = ['RST', 'A0', 'D0', 'D5', 'D6', 'D7', 'D8', '3V3', 'TCK', 'SD3']
+RIGHT = ['TX', 'RX', 'D1', 'D2', 'D3', 'D4', 'G', '5V', 'TD0', 'SD0']
 PIN_LABEL = {'A0': 'IO36', 'D0': 'IO26', 'D5': 'IO18', 'D6': 'IO19', 'D7': 'IO23', 'D8': 'IO5',
              'D1': 'IO22', 'D2': 'IO21', 'D3': 'IO17', 'D4': 'IO16', 'TX': 'TXD', 'RX': 'RXD',
-             'RST': 'RST', '3V3': '3V3', 'G': 'GND', '5V': '5V'}
+             'RST': 'RST', '3V3': '3V3', 'G': 'GND', '5V': '5V', 'TCK': 'IO13', 'SD3': 'SD3', 'TD0': 'IO15', 'SD0': 'SD0'}
 def module_symbol():
     body = [S('symbol'), 'ESP32_D1_mini_0_1',
-            [S('rectangle'), [S('start'), -10.16, 11.43], [S('end'), 10.16, -11.43],
+            [S('rectangle'), [S('start'), -10.16, 11.43], [S('end'), 10.16, -16.51],
              [S('stroke'), [S('width'), 0.254], [S('type'), S('default')]], [S('fill'), [S('type'), S('background')]]]]
     pinsym = [S('symbol'), 'ESP32_D1_mini_1_1']
     for side, names in ((-1, LEFT), (1, RIGHT)):

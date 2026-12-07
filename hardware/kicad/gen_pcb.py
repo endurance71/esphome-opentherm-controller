@@ -20,15 +20,17 @@ def mm(v): return pcbnew.ToMM(v)
 # board: 92 x 60 mm, origin (100, 100)
 X1, Y1, X2, Y2 = 100.0, 100.0, 192.0, 160.0
 
-# ESP32 D1 mini, plugged into two 1x8 female headers: USB past the bottom edge, antenna over a cut-out
-MOD_X, MOD_Y = 176.0, Y2 - 2.0 - 8.89          # module centre between the pin rows
-LEFT = ['RST', 'A0', 'D0', 'D5', 'D6', 'D7', 'D8', '3V3']
-RIGHT = ['TX', 'RX', 'D1', 'D2', 'D3', 'D4', 'G', '5V']
+# ESP32 D1 mini, plugged into two 1x10 female headers: fully over the board, USB at the bottom edge,
+# antenna over a cut-out
+MOD_X = 176.0
+LEFT = ['RST', 'A0', 'D0', 'D5', 'D6', 'D7', 'D8', '3V3', 'TCK', 'SD3']   # last two: unused, socket only
+RIGHT = ['TX', 'RX', 'D1', 'D2', 'D3', 'D4', 'G', '5V', 'TD0', 'SD0']
 # ESP32 D1 mini ("MINI32" / MH-ET LIVE MiniKit, 39 x 31 mm): the WROOM-32 antenna end is
-# 6.1 mm beyond pin 1 (measured from vendor photos, +-1 mm); the inner rows have 10 pins, the
-# last two and the USB end overhang the board edge.
+# 6.1 mm beyond pin 1 (measured from vendor photos, +-1 mm); the inner rows have 10 pins
+# (the first 8 are D1-mini compatible).
 MOD_TOP = -8.89 - 6.1                           # antenna end of the module
-USB_END = MOD_TOP + 39.0                        # USB end, ~13 mm past the board edge
+USB_END = MOD_TOP + 39.0                        # USB end of the module
+MOD_Y = Y2 + 0.5 - USB_END                      # module centre between pins 1-8: USB 0.5 mm past the edge
 ANT = (MOD_X - 9.0, MOD_Y + MOD_TOP, MOD_X + 9.0, MOD_Y + MOD_TOP + 6.5)   # WROOM antenna area
 
 board = pcbnew.BOARD()
@@ -194,7 +196,7 @@ E = 0.45                                       # keep tracks off the board edge 
 for i, r in enumerate([(X1, Y1, X2, Y1 + E), (X1, Y2 - E, X2, Y2), (X1, Y1, X1 + E, Y2), (X2 - E, Y1, X2, Y2)]):
     keepout(f'edge {i}', *r, pads=True)
 # no copper under the antenna; x stays inside the pin rows so pins 1-2 can still be reached
-keepout('antenna keep-out', ANT[0] - 1, ANT[1] - 4, ANT[2] + 1, ANT[3] + 2, pads=True)
+keepout('antenna keep-out', ANT[0] - 1, ANT[1] - 1.5, ANT[2] + 1, ANT[3] + 2, pads=True)
 # isolation gap between the boiler side and the rest: nothing may cross it except U1/U2
 ISO_Y1, ISO_Y2 = 113.6, 119.4
 keepout('isolation gap', X1 + 11.5, ISO_Y1, 136.0, ISO_Y2)
