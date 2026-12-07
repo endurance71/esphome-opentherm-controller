@@ -105,7 +105,8 @@ PARTS = {
     'U8':  Part('opentherm-gateway:ESP32_D1_mini', 'ESP32 D1 mini', 'opentherm-gateway:ESP32_D1_mini', None,
                 {'RST': None, 'A0': 'IO36', 'D0': 'OT_TX', 'D5': 'SSR', 'D6': 'LED_IO', 'D7': 'OT_RX',
                  'D8': 'OW_IO', '3V3': '+3V3', 'TX': None, 'RX': None, 'D1': 'SCL', 'D2': 'SDA',
-                 'D3': 'TH_RX', 'D4': 'TH_TX', 'G': 'GND', '5V': '+5V'}, ESP, 'diy'),
+                 'D3': 'TH_RX', 'D4': 'TH_TX', 'G': 'GND', '5V': '+5V',
+                 'TCK': None, 'SD3': None, 'TD0': None, 'SD0': None}, ESP, 'diy'),   # pins 9-10: socket only
     'C10': C('10u', '+3V3', 'GND', ESP),
     'C11': C('100n', '+3V3', 'GND', ESP),
 
