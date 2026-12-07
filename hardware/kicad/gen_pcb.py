@@ -20,12 +20,15 @@ def mm(v): return pcbnew.ToMM(v)
 # board: 92 x 60 mm, origin (100, 100)
 X1, Y1, X2, Y2 = 100.0, 100.0, 192.0, 160.0
 
-# ESP32 D1 mini, plugged into two 1x8 female headers: USB on the bottom edge, antenna towards the board centre over a cut-out
+# ESP32 D1 mini, plugged into two 1x8 female headers: USB past the bottom edge, antenna over a cut-out
 MOD_X, MOD_Y = 176.0, Y2 - 2.0 - 8.89          # module centre between the pin rows
 LEFT = ['RST', 'A0', 'D0', 'D5', 'D6', 'D7', 'D8', '3V3']
 RIGHT = ['TX', 'RX', 'D1', 'D2', 'D3', 'D4', 'G', '5V']
-USB_END = 8.89 + 2.6                            # LOLIN D1 mini: USB edge 2.6 mm past the 3V3/5V pins
-MOD_TOP = USB_END - 39.0                        # ESP32 D1 mini is 39 x 31 mm
+# ESP32 D1 mini ("MINI32" / MH-ET LIVE MiniKit, 39 x 31 mm): the WROOM-32 antenna end is
+# 6.1 mm beyond pin 1 (measured from vendor photos, +-1 mm); the inner rows have 10 pins, the
+# last two and the USB end overhang the board edge.
+MOD_TOP = -8.89 - 6.1                           # antenna end of the module
+USB_END = MOD_TOP + 39.0                        # USB end, ~13 mm past the board edge
 ANT = (MOD_X - 9.0, MOD_Y + MOD_TOP, MOD_X + 9.0, MOD_Y + MOD_TOP + 6.5)   # WROOM antenna area
 
 board = pcbnew.BOARD()
@@ -61,7 +64,7 @@ def module_fp():
     def rect(layer, x1, y1, x2, y2, w=0.12):
         s = pcbnew.PCB_SHAPE(fp); s.SetShape(pcbnew.SHAPE_T_RECT)
         s.SetStart(V(x1, y1)); s.SetEnd(V(x2, y2)); s.SetLayer(layer); s.SetWidth(pcbnew.FromMM(w)); fp.Add(s)
-    rect(pcbnew.F_SilkS, -12.8, USB_END - 34.2, 12.8, USB_END - 1.5)        # LOLIN D1 mini outline
+    rect(pcbnew.F_SilkS, -15.3, MOD_TOP, 15.3, Y2 - MOD_Y - 0.6)            # module outline, on-board part
     rect(pcbnew.F_Fab, -15.5, MOD_TOP, 15.5, USB_END, 0.1)                   # ESP32 D1 mini outline
     rect(pcbnew.F_CrtYd, -15.75, MOD_TOP - 0.25, 15.75, USB_END + 0.25, 0.05)
     m = pcbnew.FP_3DMODEL(); m.m_Filename = '${KIPRJMOD}/3d/esp32_d1_mini.wrl'; fp.Models().push_back(m)
@@ -190,7 +193,8 @@ def keepout(name, x1, y1, x2, y2, tracks=True, pads=False):
 E = 0.45                                       # keep tracks off the board edge (Freerouting ignores edge clearance)
 for i, r in enumerate([(X1, Y1, X2, Y1 + E), (X1, Y2 - E, X2, Y2), (X1, Y1, X1 + E, Y2), (X2 - E, Y1, X2, Y2)]):
     keepout(f'edge {i}', *r, pads=True)
-keepout('antenna keep-out', ANT[0] - 3, ANT[1] - 3, ANT[2] + 3, ANT[3] + 3, pads=True)
+# no copper under the antenna; x stays inside the pin rows so pins 1-2 can still be reached
+keepout('antenna keep-out', ANT[0] - 1, ANT[1] - 4, ANT[2] + 1, ANT[3] + 2, pads=True)
 # isolation gap between the boiler side and the rest: nothing may cross it except U1/U2
 ISO_Y1, ISO_Y2 = 113.6, 119.4
 keepout('isolation gap', X1 + 11.5, ISO_Y1, 136.0, ISO_Y2)

@@ -11,7 +11,7 @@ The OLED display and the push button sit in the 3D-printed enclosure and plug in
 | | |
 |---|---|
 | Board | 92 × 60 mm, 2 layers, 1.6 mm, four M3 holes for an enclosure |
-| Power | 5 V from the ESP32 module's USB port (bottom edge) |
+| Power | 5 V from the ESP32 module's USB port, which sticks out about 13 mm past the bottom edge |
 | ESP32 | ESP32 D1 mini in 2 × 1×8 female headers, 2.54 mm, 8.5 mm high. The module sits about 11 mm above the board, its top about 15 mm |
 | J1 BOILER | OpenTherm master, galvanically isolated, polarity-free |
 | J2 THERMOSTAT | OpenTherm slave for the old room thermostat (hardware ready, firmware: see below) |
@@ -21,7 +21,7 @@ The OLED display and the push button sit in the 3D-printed enclosure and plug in
 | J7 BUTTON | 1×2 pin header, 2.54 mm, to a momentary push button in the enclosure (to GND, GPIO36, 10 kΩ pull-up, 1 ms RC debounce). Panel buttons usually come with solder lugs or loose wires: solder or crimp a 2-pin Dupont plug on them |
 | D6 | WS2812B status LED |
 
-J1–J4 are pluggable 5.08 / 3.81 mm terminal blocks: the cables go into screw plugs, the plugs go into the board through the enclosure wall. All field connectors are on the left edge, USB is on the bottom edge.
+J1–J4 are pluggable 5.08 / 3.81 mm terminal blocks: the cables go into screw plugs, the plugs go into the board through the enclosure wall. All field connectors are on the left edge, the module's USB sticks out past the bottom edge.
 
 | Top | Bottom |
 |---|---|
@@ -61,7 +61,7 @@ Logic levels match ESPHome's `opentherm` component:
 - **1-Wire:** GPIO5 with a 4.7 kΩ pull-up.
 - **I2C:** GPIO21 / GPIO22 with 4.7 kΩ pull-ups, for the OLED on J6.
 - **WS2812B LED:** on GPIO19. It is powered through a diode from 5 V, so the 3.3 V data level is valid.
-- **ESP32 antenna:** it sits over a board cut-out with no copper around it.
+- **ESP32 antenna:** the module's antenna end (6 mm past pin 1) sits over a board cut-out, with no copper under it on either layer.
 
 ### GPIO map (ESP32 D1 mini)
 
@@ -80,7 +80,8 @@ Logic levels match ESPHome's `opentherm` component:
 The footprint uses the 16 inner D1-mini-compatible pins.
 
 - Check that your module labels them as above, with 3V3 and 5V at the USB end.
-- The USB edge is assumed 2.6 mm past the 3V3/5V pins (LOLIN D1 mini). Measure your module and adjust `USB_END` in `kicad/gen_pcb.py` if it differs.
+- The layout is made for the common ESP32 D1 mini ("MINI32", MH-ET LIVE MiniKit design): 39 × 31 mm, ESP32-WROOM-32, inner rows of 10 pins of which the first 8 are D1-mini compatible, antenna end 6.1 mm past pin 1 (measured from vendor photos, ±1 mm). The last 2 pins of each row and the USB end overhang the board by about 13 mm; `MOD_TOP` in `kicad/gen_pcb.py` sets this.
+- Checked listing (pinout compared against the vendor's pinout image): [AliExpress 1005006863845631](https://pl.aliexpress.com/item/1005006863845631.html), variant "CP2104 drive Type-C". Not suitable: ESP8266 D1 mini (GPIO15 strap is held high by the 1-Wire pull-up, so it does not boot), ESP32-C3 / C3 SuperMini boards (different GPIOs and size).
 - An ESP8266 D1 mini does **not** fit this board's GPIO plan.
 
 Firmware:
@@ -158,7 +159,7 @@ Before ordering, check the part classes in the JLCPCB BOM step. Promo-Extended s
 | Per order of 2 complete gateways | PLN |
 |---|---|
 | JLCPCB: 2 assembled + 3 bare boards | ≈ 221 |
-| 2 × ESP32 D1 mini (AliExpress ≈ 15 PLN, Polish shops ≈ 36 PLN) + 4 × 1×8 female headers (≈ 1 PLN each) | 34–76 |
+| 2 × ESP32 D1 mini (AliExpress ≈ 18–26 PLN, Polish shops ≈ 36 PLN) + 4 × 1×8 female headers (≈ 1 PLN each) | 34–76 |
 | Connectors and plugs for 2 boards, J1–J4 (LCSC with the order, or TME + shipping) | 10–27 |
 | Display version: 0.96" SSD1306 I2C OLED + push button + Dupont cables, per gateway | ≈ 15–25 |
 | **Total for 2 gateways** | **≈ 270–320 (≈ 135–160 per gateway)** |
@@ -173,7 +174,7 @@ The biggest single item is the four Extended loading fees ($12). Leaving out the
 2. **ESP32 module:**
    - Solder the two 1×8 female headers into this board from the top. To keep them straight, plug them onto the module's male headers first, put the whole stack on the board and solder the board side.
    - Solder the male headers into the module (inner D1-mini rows, short side into the module) if it came without them.
-   - Plug the module in with the USB end on the board edge. Check the orientation against the silkscreen labels (3V3 and 5V at the USB end) before powering up: a module plugged in rotated by 180° gets the board's 5 V on its RST pin.
+   - Plug the module in with the USB end past the bottom board edge. Check the orientation against the silkscreen labels (3V3 and 5V at the USB end) before powering up: a module plugged in rotated by 180° gets the board's 5 V on its RST pin.
    - The enclosure needs room for the module's height (top about 15 mm above the board) and a USB cut-out about 11–14 mm above the board.
 3. **Check before the first power-up:** with a multimeter, J1 must have no continuity to GND or to J2.
 4. **First power-up:** connect USB with nothing on J1–J4. Flash `firmware/esphome/opentherm-diagnostic.yaml`. Expected:
